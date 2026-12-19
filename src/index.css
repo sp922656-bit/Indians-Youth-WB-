@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Hind Siliguri", system-ui, -apple-system, sans-serif;
+  --font-display: "Noto Serif Bengali", "Hind Siliguri", Georgia, serif;
+
+  --color-indigo-deep: #12326b;
+  --color-indigo-mid: #1c4791;
+  --color-indigo-soft: #eef3fb;
+  --color-marigold: #ffc93c;
+  --color-marigold-hover: #f2b71d;
+  --color-paper: #f6f8fb;
+  --color-surface: #ffffff;
+  --color-line: #dce3ee;
+  --color-line-strong: #c2cede;
+  --color-ink: #182230;
+  --color-ink-muted: #526074;
+  --color-ink-subtle: #6a788e;
+
+  --color-status-pending: #9a3412;
+  --color-status-pending-bg: #fff3eb;
+  --color-status-verified: #166534;
+  --color-status-verified-bg: #eef9f1;
+  --color-status-progress: #854d0e;
+  --color-status-progress-bg: #fff8e1;
+  --color-status-danger: #991b1b;
+  --color-status-danger-bg: #fef2f2;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-indigo-deep);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Google Maps InfoWindow clean Bengali styling */
+.gm-style .gm-style-iw-c {
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 8px 24px rgba(18, 50, 107, 0.14) !important;
+  font-family: "Hind Siliguri", system-ui, sans-serif !important;
+}
+
+.gm-style .gm-style-iw-d {
+  overflow: auto !important;
+}

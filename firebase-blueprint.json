@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "Report": {
+      "title": "Report",
+      "description": "Public civic issue report without PII. Contact info is stored separately under /reports/{reportId}/private/contact.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "স্বাস্থ্য ব্যবস্থা",
+            "শিক্ষা ব্যবস্থা",
+            "আইনশৃঙ্খলা",
+            "দুর্নীতি ও সরকারি ভুল",
+            "অন্যান্য"
+          ],
+          "description": "Primary civic category of the report"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140,
+          "description": "Concise Bengali or English headline for map pin and report card"
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "District name in West Bengal"
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Police station, ward, or neighborhood name"
+        },
+        "details": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Detailed factual description of the issue"
+        },
+        "mediaUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https://.+)$",
+          "description": "Primary/cover HTTPS photo, video, or external evidence link"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["none", "image", "video", "link"],
+          "description": "Optional type hint for cover media rendering on cards and map popups"
+        },
+        "mediaCount": {
+          "type": "number",
+          "description": "Optional total count of attached photos/videos (0 to 4)"
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude coordinate (-90 to 90)"
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude coordinate (-180 to 180)"
+        },
+        "locationLabel": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional label for the pinned map location"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated citizen who submitted the report"
+        },
+        "authorDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Public display name, or anonymous label if hidden"
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether reporter requested anonymity on public cards"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "resolved", "rejected"],
+          "description": "Moderation workflow status"
+        },
+        "resolutionNote": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Optional admin note documenting how the civic issue was resolved"
+        },
+        "resolutionSourceUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https://.+)$",
+          "description": "Optional HTTPS link to official order or resolution proof"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when report was marked resolved"
+        },
+        "supportCount": {
+          "type": "number",
+          "description": "Total number of citizen confirmations ('আমারও এই সমস্যা')"
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "Explicitly identifies admin-loaded sample records"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": [
+        "category",
+        "title",
+        "district",
+        "area",
+        "details",
+        "mediaUrl",
+        "lat",
+        "lng",
+        "locationLabel",
+        "authorUid",
+        "authorDisplayName",
+        "isAnonymous",
+        "status",
+        "supportCount",
+        "isSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReportMedia": {
+      "title": "ReportMedia",
+      "description": "Attached photo, video, or external evidence link stored in subcollection /reports/{reportId}/media/{mediaId}.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["image", "video", "link"]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000,
+          "pattern": "^https://.+$"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "kind",
+        "url",
+        "caption",
+        "mimeType",
+        "storagePath",
+        "authorUid",
+        "createdAt"
+      ]
+    },
+    "ReportContact": {
+      "title": "ReportContact",
+      "description": "Private PII subcollection document containing reporter name and phone/email. Accessible only by report author or verified admin.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "realName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "contactInfo": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorUid", "realName", "contactInfo", "createdAt"]
+    },
+    "ReportVote": {
+      "title": "ReportVote",
+      "description": "Individual citizen endorsement record preventing duplicate upvotes on a report.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "PromiseItem": {
+      "title": "PromiseItem",
+      "description": "Public government promise tracked for accountability.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 200
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "completed"]
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.+)$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "department",
+        "status",
+        "sourceUrl",
+        "notes",
+        "isSample",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Public civic issue reports (verified visible to all; pending visible to author or admin). Contains zero PII."
+    },
+    "/reports/{reportId}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/ReportMedia" },
+      "description": "Attached photos, videos, and external evidence links for a civic report (Master-gated by parent report status/owner)."
+    },
+    "/reports/{reportId}/private/contact": {
+      "schema": { "$ref": "#/entities/ReportContact" },
+      "description": "Isolated private contact info (name, email/phone) readable only by report author or admin."
+    },
+    "/reports/{reportId}/votes/{userId}": {
+      "schema": { "$ref": "#/entities/ReportVote" },
+      "description": "Atomic vote records for 'আমারও এই সমস্যা' tied to report supportCount via getAfter/existsAfter."
+    },
+    "/promises/{promiseId}": {
+      "schema": { "$ref": "#/entities/PromiseItem" },
+      "description": "Publicly readable government promise tracker items managed by verified admin."
+    }
+  }
+}

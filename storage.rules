@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Firebase Storage rules for আমার পাড়া, আমার কথা photo & video evidence uploads.
+// Review and paste into Firebase Console -> Storage -> Rules before going live.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sp922656@gmail.com';
+    }
+
+    match /reports/{reportId}/{fileName} {
+      // Evidence attached to reports is readable by citizens
+      allow read: if true;
+
+      // Verified users can upload images (<= 10 MB) or videos (<= 25 MB)
+      allow create: if isVerifiedUser() &&
+        (
+          (request.resource.contentType.matches('image/.*') && request.resource.size <= 10 * 1024 * 1024) ||
+          (request.resource.contentType.matches('video/.*') && request.resource.size <= 25 * 1024 * 1024)
+        ) &&
+        fileName.size() <= 160;
+
+      // Only verified admin can delete or overwrite uploaded evidence
+      allow update, delete: if isAdmin();
+    }
+  }
+}

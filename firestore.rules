@@ -1,0 +1,423 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sp922656@gmail.com';
+    }
+
+    function isValidHttpsOrEmpty(url) {
+      return url is string && url.size() <= 1000 && (url == '' || url.matches('^https://.+$'));
+    }
+
+    function isValidRequiredHttps(url) {
+      return url is string && url.size() >= 8 && url.size() <= 1000 && url.matches('^https://.+$');
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in [
+        'স্বাস্থ্য ব্যবস্থা',
+        'শিক্ষা ব্যবস্থা',
+        'আইনশৃঙ্খলা',
+        'দুর্নীতি ও সরকারি ভুল',
+        'অন্যান্য'
+      ];
+    }
+
+    function isValidReportStatus(status) {
+      return status is string && status in ['pending', 'verified', 'resolved', 'rejected'];
+    }
+
+    function isValidPromiseStatus(status) {
+      return status is string && status in ['not_started', 'in_progress', 'completed'];
+    }
+
+    function isValidMediaType(mediaType) {
+      return mediaType is string && mediaType in ['none', 'image', 'video', 'link'];
+    }
+
+    function isValidMediaKind(kind) {
+      return kind is string && kind in ['image', 'video', 'link'];
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (called on BOTH create and update — no resource refs)
+    // -------------------------------------------------------------------------
+    function isValidReport(data) {
+      return data.keys().hasAll([
+        'category',
+        'title',
+        'district',
+        'area',
+        'details',
+        'mediaUrl',
+        'lat',
+        'lng',
+        'locationLabel',
+        'authorUid',
+        'authorDisplayName',
+        'isAnonymous',
+        'status',
+        'supportCount',
+        'isSample',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'category',
+        'title',
+        'district',
+        'area',
+        'details',
+        'mediaUrl',
+        'mediaType',
+        'mediaCount',
+        'lat',
+        'lng',
+        'locationLabel',
+        'authorUid',
+        'authorDisplayName',
+        'isAnonymous',
+        'status',
+        'resolutionNote',
+        'resolutionSourceUrl',
+        'resolvedAt',
+        'supportCount',
+        'isSample',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidCategory(data.category) &&
+      data.title is string && data.title.size() >= 4 && data.title.size() <= 140 &&
+      data.district is string && data.district.size() >= 2 && data.district.size() <= 80 &&
+      data.area is string && data.area.size() <= 120 &&
+      data.details is string && data.details.size() >= 10 && data.details.size() <= 2000 &&
+      isValidHttpsOrEmpty(data.mediaUrl) &&
+      (!('mediaType' in data) || isValidMediaType(data.mediaType)) &&
+      (!('mediaCount' in data) || (data.mediaCount is int && data.mediaCount >= 0 && data.mediaCount <= 4)) &&
+      (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 800)) &&
+      (!('resolutionSourceUrl' in data) || isValidHttpsOrEmpty(data.resolutionSourceUrl)) &&
+      (!('resolvedAt' in data) || data.resolvedAt is timestamp) &&
+      data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+      data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+      data.locationLabel is string && data.locationLabel.size() <= 200 &&
+      isValidId(data.authorUid) &&
+      data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 100 &&
+      data.isAnonymous is bool &&
+      isValidReportStatus(data.status) &&
+      data.supportCount is int && data.supportCount >= 0 && data.supportCount <= 1000000 &&
+      data.isSample is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidReportMedia(data) {
+      return data.keys().hasAll([
+        'kind',
+        'url',
+        'caption',
+        'mimeType',
+        'storagePath',
+        'authorUid',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'kind',
+        'url',
+        'caption',
+        'mimeType',
+        'storagePath',
+        'authorUid',
+        'createdAt'
+      ]) &&
+      isValidMediaKind(data.kind) &&
+      isValidRequiredHttps(data.url) &&
+      data.caption is string && data.caption.size() <= 160 &&
+      data.mimeType is string && data.mimeType.size() <= 80 &&
+      data.storagePath is string && data.storagePath.size() <= 300 &&
+      isValidId(data.authorUid) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidReportContact(data) {
+      return data.keys().hasAll(['authorUid', 'realName', 'contactInfo', 'createdAt']) &&
+      data.keys().hasOnly(['authorUid', 'realName', 'contactInfo', 'createdAt']) &&
+      isValidId(data.authorUid) &&
+      data.realName is string && data.realName.size() <= 100 &&
+      data.contactInfo is string && data.contactInfo.size() <= 180 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidReportVote(data) {
+      return data.keys().hasAll(['userId', 'createdAt']) &&
+      data.keys().hasOnly(['userId', 'createdAt']) &&
+      isValidId(data.userId) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPromise(data) {
+      return data.keys().hasAll([
+        'title',
+        'department',
+        'status',
+        'sourceUrl',
+        'notes',
+        'isSample',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title',
+        'department',
+        'status',
+        'sourceUrl',
+        'notes',
+        'isSample',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 4 && data.title.size() <= 200 &&
+      data.department is string && data.department.size() >= 2 && data.department.size() <= 80 &&
+      isValidPromiseStatus(data.status) &&
+      isValidHttpsOrEmpty(data.sourceUrl) &&
+      data.notes is string && data.notes.size() <= 600 &&
+      data.isSample is bool &&
+      isValidId(data.updatedBy) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Health-check document for startup connection validation
+    // -------------------------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Civic Reports (public non-PII)
+    // -------------------------------------------------------------------------
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isAdmin() ||
+        existing().status in ['verified', 'resolved'] ||
+        (isSignedIn() && existing().authorUid == request.auth.uid)
+      );
+
+      allow list: if (
+        resource.data.status in ['verified', 'resolved'] ||
+        (isSignedIn() && resource.data.authorUid == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().supportCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().status == 'pending' && incoming().isSample == false) ||
+          isAdmin()
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Admin full moderation (can override terminal states or verify/resolve/reject)
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'category', 'title', 'district', 'area', 'details',
+              'mediaUrl', 'mediaType', 'mediaCount', 'lat', 'lng', 'locationLabel',
+              'resolutionNote', 'resolutionSourceUrl', 'resolvedAt', 'updatedAt'
+            ]) &&
+            (!('resolvedAt' in incoming().diff(existing()).affectedKeys()) || incoming().resolvedAt == request.time)
+          ) ||
+          // Citizen Action: Atomic "আমারও এই সমস্যা" upvote (+1 tied to vote doc)
+          (
+            existing().status in ['verified', 'resolved'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['supportCount', 'updatedAt']) &&
+            incoming().supportCount == existing().supportCount + 1 &&
+            !exists(/databases/$(database)/documents/reports/$(reportId)/votes/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/reports/$(reportId)/votes/$(request.auth.uid))
+          ) ||
+          // Author Action: Edit own pending report (blocked once terminal or verified)
+          (
+            existing().authorUid == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'title', 'district', 'area', 'details',
+              'mediaUrl', 'mediaType', 'mediaCount', 'lat', 'lng', 'locationLabel', 'isAnonymous',
+              'authorDisplayName', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(reportId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().authorUid == request.auth.uid && existing().status == 'pending')
+      );
+
+      // Attached Photos & Videos Subcollection (Master-gated by parent report)
+      match /media/{mediaId} {
+        allow get: if isValidId(reportId) && isValidId(mediaId) && (
+          get(/databases/$(database)/documents/reports/$(reportId)).data.status in ['verified', 'resolved'] ||
+          (isSignedIn() && get(/databases/$(database)/documents/reports/$(reportId)).data.authorUid == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow list: if isValidId(reportId) && (
+          resource.data.kind in ['image', 'video', 'link'] && (
+            get(/databases/$(database)/documents/reports/$(reportId)).data.status in ['verified', 'resolved'] ||
+            (isSignedIn() && get(/databases/$(database)/documents/reports/$(reportId)).data.authorUid == request.auth.uid) ||
+            isAdmin()
+          )
+        );
+
+        allow create: if isValidId(reportId) &&
+          isValidId(mediaId) &&
+          isVerifiedUser() &&
+          isValidReportMedia(incoming()) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          (
+            getAfter(/databases/$(database)/documents/reports/$(reportId)).data.authorUid == request.auth.uid ||
+            isAdmin()
+          );
+
+        allow update: if isValidId(reportId) &&
+          isValidId(mediaId) &&
+          isVerifiedUser() &&
+          isValidReportMedia(incoming()) &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().authorUid == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['caption']);
+
+        allow delete: if isValidId(reportId) && isValidId(mediaId) && (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            existing().authorUid == request.auth.uid &&
+            get(/databases/$(database)/documents/reports/$(reportId)).data.status == 'pending'
+          )
+        );
+      }
+
+      // Isolated Private PII Contact Info (Master Gate checks parent report)
+      match /private/contact {
+        allow get: if isValidId(reportId) && isVerifiedUser() && (
+          isAdmin() ||
+          existing().authorUid == request.auth.uid
+        );
+
+        allow create: if isValidId(reportId) &&
+          isVerifiedUser() &&
+          isValidReportContact(incoming()) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          getAfter(/databases/$(database)/documents/reports/$(reportId)).data.authorUid == request.auth.uid;
+
+        allow update: if isValidId(reportId) &&
+          isVerifiedUser() &&
+          isValidReportContact(incoming()) &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().authorUid == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['realName', 'contactInfo']);
+
+        allow delete: if isValidId(reportId) && (
+          isAdmin() ||
+          (isVerifiedUser() && existing().authorUid == request.auth.uid)
+        );
+      }
+
+      // Citizen Support Votes ("আমারও এই সমস্যা") — atomic with report supportCount
+      match /votes/{userId} {
+        allow get: if isValidId(reportId) && isValidId(userId) && isSignedIn() && (
+          userId == request.auth.uid || isAdmin()
+        );
+
+        allow list: if isValidId(reportId) && isSignedIn() && (
+          resource.data.userId == request.auth.uid || isAdmin()
+        );
+
+        allow create: if isValidId(reportId) &&
+          isValidId(userId) &&
+          isVerifiedUser() &&
+          userId == request.auth.uid &&
+          isValidReportVote(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/reports/$(reportId)).data.status in ['verified', 'resolved'] &&
+          getAfter(/databases/$(database)/documents/reports/$(reportId)).data.supportCount ==
+            get(/databases/$(database)/documents/reports/$(reportId)).data.supportCount + 1;
+
+        allow delete: if isValidId(reportId) && isValidId(userId) && isAdmin();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Government Promise Tracker
+    // -------------------------------------------------------------------------
+    match /promises/{promiseId} {
+      allow get: if isValidId(promiseId);
+      allow list: if resource.data.status in ['not_started', 'in_progress', 'completed'];
+
+      allow create: if isAdmin() &&
+        isValidId(promiseId) &&
+        isValidPromise(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(promiseId) &&
+        isValidPromise(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'department', 'status', 'sourceUrl', 'notes', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(promiseId) && isAdmin();
+    }
+  }
+}
